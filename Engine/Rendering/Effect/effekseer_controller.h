@@ -1,0 +1,33 @@
+#pragma once
+#include <Effekseer.h>
+#include <ThirdParty/Effekseer/include/EffekseerRendererDX12.h>
+
+#include "Components/effekseer_renderer.h"
+#include "Rendering/CabotEngine/Graphics/RenderEngine.h"
+
+
+class EffekseerController
+{
+    friend class engine::Engine;
+    friend class engine::RenderPipeline;
+    friend class RenderEngine;
+
+    static constexpr float kMaxInstanceCount = 2000;
+    static constexpr float kMaxSquareCount = 8000;
+    Effekseer::RefPtr<EffekseerRenderer::SingleFrameMemoryPool> m_memory_pool_;
+    Effekseer::RefPtr<EffekseerRenderer::CommandList> m_effekseer_command_list_;
+    EffekseerRenderer::RendererRef m_renderer_;
+    Effekseer::ManagerRef m_manager_;
+
+    Matrix m_view_;
+    Matrix m_proj_;
+
+    static EffekseerController *Instance();
+    static void Init();
+    static void SetViewProjMatrix(const Matrix &view, const Matrix &proj);
+    static void Render();
+
+public:
+    static Effekseer::ManagerRef Manager();
+
+};

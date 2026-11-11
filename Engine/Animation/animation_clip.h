@@ -11,21 +11,14 @@ struct TransformAnimationCurve
     std::vector<std::pair<float, Vector3>> position_key;
     std::vector<std::pair<float, Vector3>> scale_key;
     std::vector<std::pair<float, Quaternion>> rotation_key;
-
-    size_t position_index = 0;
-    size_t scale_index = 0;
-    size_t rotation_index = 0;
-
+    
     template <class Archive>
     void serialize(Archive &ar, const uint32_t version)
     {
         ar(
             CEREAL_NVP(position_key),
             CEREAL_NVP(scale_key),
-            CEREAL_NVP(rotation_key),
-            CEREAL_NVP(position_index),
-            CEREAL_NVP(scale_index),
-            CEREAL_NVP(rotation_index)
+            CEREAL_NVP(rotation_key)
         );
     }
 
@@ -37,22 +30,14 @@ struct TransformAnimationCurve
 class AnimationClip : public Object, public Inspectable
 {
     friend class FbxImporter;
+    friend class AnimationState;
     std::unordered_map<std::string, TransformAnimationCurve> m_curves_;
     float m_length_ = 0;
     float m_frame_rate_ = 0;
 
 public:
     void OnInspectorGui() override;
-
-    /// <summary>
-    /// すべてのCurveの再生位置(index)を先頭に戻します。
-    /// </summary>
-    void Initialize();
-    /// <summary>
-    /// 指定されたPath(GameObjectの名前)に対応するCurveを取得します。
-    /// </summary>
-    /// <param name="path">Curveの対象となるGameObjectの名前</param>
-    /// <returns>対応するCurve。見つからない場合 nullptr</returns>
+    
     TransformAnimationCurve *FindCurve(const std::string &path);
 
     /// <summary>

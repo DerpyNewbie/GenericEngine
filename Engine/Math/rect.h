@@ -17,5 +17,6 @@ struct Rect
     /// <param name="size">大きさ</param>
     Rect(Vector2 pos, Vector2 size);
 
+    bool Contains(Vector2 pos) const;
 };
 }

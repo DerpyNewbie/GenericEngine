@@ -1,6 +1,9 @@
 ﻿#pragma once
+#include <any>
+
 #include "cancellation_token.h"
 #include "task.h"
+#include "yield_base.h"
 
 namespace engine
 {
@@ -11,24 +14,65 @@ class CoroutineManager
     std::vector<CoroutineEntry> m_coroutines_;
 
 public:
-    /// <summary>
-    /// coroutineをリストに追加します。
-    /// </summary>
-    /// <param name="t">task</param>
-    void Start(Task &&t);
-    /// <summary>
-    /// coroutineをリストに追加します。
-    /// </summary>
-    /// <param name="t">task</param>
-    /// <param name="token">CancellationToken</param>
-    void Start(Task &&t, CancellationToken token);
+    void Start(Task&& t)
+    {
+        t.handle.resume();
+        m_coroutines_.emplace_back(t.handle, CancellationToken());
+        t.handle = nullptr;
+    }
+    void Start(Task&& t, CancellationToken token)
+    {
+        t.handle.resume();
+        m_coroutines_.emplace_back(t.handle, token);
+        t.handle = nullptr;
+    }
 
-    /// <summary>
-    /// coroutineを再開可能であれば再開します。cancelもしくはco_returnされた場合リストから削除します。
-    /// </summary>
-    /// <remarks>
-    /// Engine側のUpdateサイクルのタイミングで1度だけ呼び出してください。
-    /// </remarks>
-    void Update();
+    void Update(float dt)
+    {
+        for (auto it = m_coroutines_.begin(); it != m_coroutines_.end();)
+        {
+            try
+            {
+                if (it->second.IsCancellationRequested())
+                {
+                    it->first.destroy();
+                    it = m_coroutines_.erase(it);
+                    continue;
+                }
+                
+                auto h = it->first;
+                auto& promise = h.promise();
+
+                if (auto yield = promise.current_yield.get())
+                {
+                    if (!yield->should_resume())
+                    {
+                        ++it;
+                        continue;
+                    }
+                }
+
+                h.resume();
+
+                if (h.done())
+                {
+                    h.destroy();
+                    it = m_coroutines_.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+            catch(const std::any& e)
+            {
+                std::cout << e.type().name() << std::endl;
+            }
+            catch(...)
+            {
+                std::cout << "unknown exception" << std::endl;
+            }
+        }
+    }
 };
 }

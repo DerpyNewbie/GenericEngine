@@ -33,6 +33,11 @@ void Renderer::SetVisible(const bool visible)
     OnVisibilityChanged(m_is_visible_);
 }
 
+void Renderer::OnInspectorGui()
+{
+    m_rendering_layer_.OnInspectorGui();
+}
+
 void Renderer::OnValidate()
 {
     SetVisible(GameObject()->IsActiveInHierarchy());
@@ -51,6 +56,11 @@ void Renderer::OnDisabled()
 void Renderer::OnDestroy()
 {
     SetVisible(false);
+}
+
+Layer Renderer::GetRenderingLayer() const
+{
+    return m_rendering_layer_;
 }
 }
 

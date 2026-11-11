@@ -9,14 +9,22 @@ namespace engine
 /// </summary>
 struct WaitForSeconds : YieldBase
 {
+    bool use_unscaled;
     float end_time;
+
+    static float GetTimeSinceStartUp(bool use_unscaled_time)
+    {
+        const auto time = use_unscaled_time ? Time::Get()->UnscaledTimeSinceStartUp() : Time::Get()->TimeSinceStartUp();
+        return time;
+    }
+
     /// <summary>
     /// 指定された秒数だけ待機する条件を作成します。TimeScaleの影響を受けます。
     /// </summary>
     /// <param name="t">待機する秒数</param>
-    explicit WaitForSeconds(const float t)
+    explicit WaitForSeconds(const float t, const bool use_unscaled_time = false) : use_unscaled(use_unscaled_time)
     {
-        end_time = t + static_cast<float>(Time::Get()->TimeSinceStartUp());
+        end_time = t + GetTimeSinceStartUp(use_unscaled);
     }
 
     /// <summary>
@@ -24,7 +32,7 @@ struct WaitForSeconds : YieldBase
     /// </summary>
     bool should_resume() override
     {
-        return end_time <= static_cast<float>(Time::Get()->TimeSinceStartUp());
+        return end_time <= GetTimeSinceStartUp(use_unscaled);
     }
     /// <summary>
     /// 常に false を返し、Coroutineを必ず中断させます。

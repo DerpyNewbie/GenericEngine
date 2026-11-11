@@ -3,6 +3,7 @@
 #include "component_factory.h"
 
 #include "Animation/animation_component.h"
+#include "Asset/effekseer_effect.h"
 #include "Audio/audio_listener_component.h"
 #include "Audio/audio_source_component.h"
 #include "Components/image.h"
@@ -10,11 +11,15 @@
 #include "Components/billboard_renderer.h"
 #include "Components/camera_component.h"
 #include "Components/component_event_tester.h"
+#include "Components/compute_shader_component.h"
 #include "Components/controller.h"
 #include "Components/coroutine_test.h"
 #include "Components/directional_light.h"
+#include "Components/effekseer_renderer.h"
 #include "Components/frame_meta_data.h"
+#include "Components/global_resource_tester_component.h"
 #include "Components/mesh_renderer.h"
+#include "Components/procedural_renderer.h"
 #include "Components/rotator_component.h"
 #include "Components/rect_transform.h"
 #include "Components/renderer_2d.h"
@@ -70,7 +75,11 @@ void IComponentFactory::Init()
     RegisterComponentFactory<AnimationComponent>("Animation");
     RegisterComponentFactory<RenderingSettingsComponent>("Rendering");
     RegisterComponentFactory<CinemaCameraTransitioner>("Rendering/Cinema");
+    RegisterComponentFactory<GlobalResourceTesterComponent>("Debug");
     RegisterComponentFactory<CoroutineTest>("Debug");
+    RegisterComponentFactory<EffekseerRenderer>("Effect");
+    RegisterComponentFactory<ComputeShaderComponent>("Compute");
+    RegisterComponentFactory<ProceduralRenderer>("Rendering/Renderer");
 }
 
 IComponentFactory::IComponentFactory(const std::string &name, const std::string &friendly_name, const std::string &category) :

@@ -38,7 +38,7 @@ void AnimationComponent::AddTransform(const std::shared_ptr<Transform> &node)
     TRS trs;
     node->LocalMatrix().Decompose(trs.scale, trs.rotation, trs.translation);
     m_default_poses_.emplace(path, trs);
-    for (UINT i = 0; i < node->ChildCount(); ++i)
+    for (int i = 0; i < node->ChildCount(); ++i)
     {
         auto child = node->GetChild(i);
         AddTransform(child);
@@ -87,6 +87,8 @@ void AnimationComponent::OnInspectorGui()
     {
         Stop();
     }
+    if (ImGui::Button("Update"))
+        Sample();
 }
 
 void AnimationComponent::OnStart()
@@ -206,7 +208,6 @@ void AnimationComponent::Sample()
     for (const auto &state : m_states_ | std::views::values)
     {
         m_is_first_frames_[state] = false;
-        m_is_prev_frame_enabled_[state] = state->enabled;
         if (state->enabled)
         {
             if (!m_is_prev_frame_enabled_[state])
@@ -216,9 +217,13 @@ void AnimationComponent::Sample()
             base_weight += state->weight;
             enabled = true;
         }
+        m_is_prev_frame_enabled_[state] = state->enabled;
     }
     if (!enabled)
         return;
+
+    m_delta_position_ = Vector3::Zero;
+    m_delta_rotation_ = Quaternion::Identity;
 
     base_weight = 1.0f - base_weight;
 
@@ -240,7 +245,9 @@ void AnimationComponent::Sample()
             if (!state->enabled)
                 continue;
 
-            const auto curve = state->clip->FindCurve(path);
+            const auto clip = state->clip.CastedLock();
+            const auto curve = clip->FindCurve(path);
+            auto curve_cache = state->curves_cache[curve];
 
             total_rot_weight += state->weight;
             const float t = Mathf::Approximately(total_rot_weight, 0)
@@ -256,9 +263,9 @@ void AnimationComponent::Sample()
             }
 
             const auto time = state->GetTime();
-            auto pos = Lerp(time, curve->position_key, curve->position_index);
-            auto rot = Lerp(time, curve->rotation_key, curve->rotation_index);
-            auto scale = Lerp(time, curve->scale_key, curve->scale_index);
+            auto pos = Lerp(time, curve->position_key, curve_cache.position_index);
+            auto rot = Lerp(time, curve->rotation_key, curve_cache.rotation_index);
+            auto scale = Lerp(time, curve->scale_key, curve_cache.scale_index);
 
             if (transform == m_root_bone_)
             {
@@ -266,7 +273,6 @@ void AnimationComponent::Sample()
                 {
                     m_previous_positions_[state] = pos;
                     m_previous_rotations_[state] = rot;
-                    continue;
                 }
 
                 auto delta_pos = pos - m_previous_positions_[state];
@@ -282,10 +288,17 @@ void AnimationComponent::Sample()
                 m_previous_positions_[state] = pos;
                 m_previous_rotations_[state] = rot;
 
-                m_delta_position_ += delta_pos * t;
+                m_delta_position_ += delta_pos * state->weight;
                 m_delta_rotation_ = Mathf::Slerp(Quaternion::Identity, yaw_only, t) * m_delta_rotation_;
                 m_delta_rotation_.Normalize();
 
+                rot = Lerp(time, curve->rotation_key, curve_cache.rotation_index);
+                if (final_trs.rotation.Dot(rot) < 0.0f)
+                {
+                    rot = -rot;
+                }
+
+                final_trs.rotation = Mathf::Slerp(final_trs.rotation, rot, t);
                 if (m_apply_root_motion_)
                 {
                     pos.x = 0;
@@ -302,9 +315,9 @@ void AnimationComponent::Sample()
                 }
             }
 
-            final_trs.translation += pos * t;
+            final_trs.translation += pos * state->weight;
             final_trs.rotation = Mathf::Slerp(final_trs.rotation, rot, t);
-            final_trs.scale += scale * t;
+            final_trs.scale += scale * state->weight;
         }
 
         transform->SetLocalPosition(final_trs.translation);
@@ -315,17 +328,15 @@ void AnimationComponent::Sample()
     auto owner_transform = GameObject()->Transform();
     if (auto parent = owner_transform->Parent())
     {
-        m_delta_position_ = Vector3::Transform(m_delta_position_, parent->Rotation());
+        m_delta_position_ = Vector3::Transform(m_delta_position_, owner_transform->Rotation());
     }
 
     //BUG: ローカル空間しか想定してないからよ
     if (m_apply_root_motion_)
     {
-        owner_transform->SetLocalPosition(owner_transform->LocalPosition() + m_delta_position_ * owner_transform->Scale());
-        owner_transform->SetLocalRotation(owner_transform->LocalRotation() * m_delta_rotation_);
+        //owner_transform->SetLocalPosition(owner_transform->LocalPosition() + m_delta_position_ * owner_transform->Scale());
+        //owner_transform->SetLocalRotation(owner_transform->LocalRotation() * m_delta_rotation_);
     }
-    m_delta_position_ = Vector3::Zero;
-    m_delta_rotation_ = Quaternion::Identity;
 }
 
 bool AnimationComponent::IsPlaying() const

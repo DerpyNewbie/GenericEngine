@@ -18,8 +18,10 @@
 #include "application.h"
 #include "Rendering/gizmos.h"
 #include "input.h"
+#include "../../../SlimeBoom/Wave/wave_controller.h"
 #include "Physics/physics.h"
 #include "Audio/audio.h"
+#include "Rendering/Effect/effekseer_controller.h"
 
 namespace engine
 {
@@ -51,6 +53,7 @@ bool Engine::Init()
     Input::Instance()->Init();
     AssetDatabase::Init();
     IComponentFactory::Init();
+    EffekseerController::Init();
     on_init.Invoke();
     on_default_scene_creation.Invoke();
     return true;

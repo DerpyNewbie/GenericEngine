@@ -122,6 +122,11 @@ public:
         return m_time_since_start_up_;
     }
 
+    [[nodiscard]] const float &UnscaledTimeSinceStartUp() const
+    {
+        return m_unscaled_tim_since_start_up_;
+    }
+    
     /// <summary>
     /// 最後にSceneが追加されてからの経過時間(秒)を取得します。TimeScaleの影響を受けます。
     /// </summary>

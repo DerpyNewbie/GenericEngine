@@ -1,8 +1,10 @@
 ﻿#include "pch.h"
 #include "cancellation_token_source.h"
 
-CancellationTokenSource::CancellationTokenSource() : m_state_(std::make_shared<CancellationToken::State>())
-{}
+CancellationTokenSource::CancellationTokenSource()
+    : m_state_(std::make_shared<CancellationToken::State>())
+{
+}
 
 CancellationToken CancellationTokenSource::GetToken() const
 {
