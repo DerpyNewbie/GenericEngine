@@ -58,6 +58,7 @@ void CameraComponent::OnInspectorGui()
     property.OnInspectorGui();
     Gui::PropertyField("Render Texture", m_render_texture_);
     Gui::PropertyField("Depth Texture", m_depth_texture_);
+    m_rendering_layer_.OnInspectorGui();
 }
 
 void CameraComponent::OnValidate()
@@ -123,6 +124,21 @@ std::shared_ptr<RenderTexture> CameraComponent::RenderTexture()
     return m_render_texture_ != nullptr
     ? m_render_texture_
     : m_render_texture_ = AssetPtr<class RenderTexture>::FromInstance(Instantiate<class RenderTexture>());
+}
+
+Vector2 CameraComponent::WorldPosToScreenPos(const Vector3 world_pos) const
+{
+    const auto width = static_cast<float>(Application::WindowWidth());
+    const auto height = static_cast<float>(Application::WindowHeight());
+
+    // 画面に描く時と同じく、アスペクト比はWindowに合わせる
+    auto camera_property = property;
+    camera_property.aspect_ratio = width / height;
+
+    const Vector3 screen_pos = DirectX::XMVector3Project(world_pos, 0.0f, 0.0f, width, height, 0.0f, 1.0f,
+                                                         camera_property.ProjectionMatrix(), ViewMatrix(),
+                                                         DirectX::XMMatrixIdentity());
+    return {screen_pos.x, screen_pos.y};
 }
 
 std::shared_ptr<RenderTexture> CameraComponent::TargetTexture() const

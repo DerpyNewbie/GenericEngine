@@ -53,6 +53,10 @@ void StructuredBufferData::SetData(const void *data)
 
 void *StructuredBufferData::Data()
 {
+    // 読み込んだデータが要素数より少ない場合(古いシーンなど)は、0で埋めて大きさを合わせる
+    if (m_data_.size() < Size())
+        m_data_.resize(Size());
+
     return m_data_.data();
 }
 

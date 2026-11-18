@@ -2,7 +2,6 @@
 #include "procedural_renderer.h"
 
 #include "gui.h"
-#include "Rendering/render_pipeline.h"
 
 namespace engine
 {
@@ -13,6 +12,8 @@ void ProceduralRenderer::OnConstructed()
 
 void ProceduralRenderer::OnInspectorGui()
 {
+    ImGui::TextWrapped("CaboRenderingSystemでは未対応のため、描画されません。");
+
     int vertex_count = static_cast<int>(m_vertex_count_);
     if (Gui::PropertyField("Vertex Count", vertex_count))
     {
@@ -39,12 +40,13 @@ void ProceduralRenderer::OnInspectorGui()
 
 Matrix ProceduralRenderer::BoundsOrigin()
 {
-    return RenderPipeline::GetCurrentCamera().GetWorldMatrix();
+    return GameObject()->Transform()->WorldMatrix();
 }
 
 void ProceduralRenderer::Render()
 {
-    RenderPipeline::Submit(shared_materials, m_vertex_count_, m_rendering_layer_);
+    // 頂点バッファを使わずに頂点数だけで描く方法が、CaboRenderingSystemにはまだ無い。
+    // このComponentを含むシーンを読み込めるように、型と保存データだけ残している
 }
 }
 

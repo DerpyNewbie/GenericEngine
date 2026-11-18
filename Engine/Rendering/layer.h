@@ -1,7 +1,11 @@
 ﻿#pragma once
+#include "inspectable.h"
 
 namespace engine
 {
+/// <summary>
+/// 描画するレイヤーのビットマスクです。CameraとRendererで、どちらにも立っているビットがあれば描画します。
+/// </summary>
 class Layer : public Inspectable
 {
     static constexpr uint32_t kLayerCount = sizeof(uint16_t) * 8;
@@ -16,7 +20,15 @@ public:
     bool IsLayerEnabled(uint32_t layer) const;
     bool IsAnyLayerEnabled(const Layer& other) const;
     bool IsAllLayerEnabled(const Layer& other) const;
-    
+
+    /// <summary>
+    /// 有効なレイヤーのビットマスクを取得します。
+    /// </summary>
+    uint32_t Masks() const
+    {
+        return m_masks_;
+    }
+
     template <class Archive>
     void serialize(Archive &ar, const uint32_t version)
     {

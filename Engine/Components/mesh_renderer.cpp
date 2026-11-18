@@ -12,6 +12,10 @@ bool MeshRenderer::m_draw_bounds_ = false;
 
 void MeshRenderer::RecalculateBoundingBox()
 {
+    // Meshが未設定の時(PlayMode中のAddComponent直後など)は何もしない
+    if (m_shared_mesh_.CastedLock() == nullptr)
+        return;
+
     auto min_pos = Vector3(0, 0, 0);
     auto max_pos = Vector3(0, 0, 0);
     for (int i = 0; i < m_shared_mesh_->vertices.size(); ++i)
@@ -32,9 +36,22 @@ void MeshRenderer::RecalculateBoundingBox()
 void MeshRenderer::OnInspectorGui()
 {
     ImGui::Checkbox("Draw Bounds", &m_draw_bounds_);
+
+    if (ImGui::Checkbox("Enable Calling", &m_enable_calling_))
+    {
+        m_enable_calling_
+            ? RecalculateBoundingBox()
+            : DirectX::BoundingBox::CreateFromPoints(bounds, Vector3(-FLT_MAX,-FLT_MAX, -FLT_MAX), Vector3(FLT_MAX,FLT_MAX,FLT_MAX));
+    }
+    
     Renderer::OnInspectorGui();
 
     Gui::ExpandablePropertyField("Mesh", m_shared_mesh_);
+    ImGui::Checkbox("Cast Shadow", &m_cast_shadow_);
+    auto instance_count = static_cast<int>(m_instance_count_);
+    if (ImGui::DragInt("Instance Count", &instance_count, 1.0f, 1, 65535))
+        SetInstanceCount(static_cast<uint32_t>(std::max(instance_count, 1)));
+    m_rendering_layer_.OnInspectorGui();
 
     if (ImGui::CollapsingHeader("Materials"))
     {
@@ -54,18 +71,26 @@ void MeshRenderer::OnInspectorGui()
     }
 }
 
+void MeshRenderer::OnAwake()
+{
+    m_enable_calling_
+            ? RecalculateBoundingBox()
+            : DirectX::BoundingBox::CreateFromPoints(bounds, Vector3(-FLT_MAX,-FLT_MAX, -FLT_MAX), Vector3(FLT_MAX,FLT_MAX,FLT_MAX));
+}
+
 void MeshRenderer::Render()
 {
-    const auto &world_matrix = GameObject()->Transform()->WorldMatrix();
+    const auto& world_matrix = GameObject()->Transform()->WorldMatrix();
     SubmitToRenderer(world_matrix, bounds);
 }
 
-void MeshRenderer::SubmitToRenderer(const Matrix &world, const DirectX::BoundingBox &local_bounds,
+void MeshRenderer::SubmitToRenderer(const Matrix& world, const DirectX::BoundingBox& local_bounds,
                                     const CRS::BufferHandle bone_buffer,
                                     const CRS::BufferHandle previous_bone_buffer)
 {
     CrsBridge::SubmitMeshRenderer(m_crs_id_, m_shared_mesh_, shared_materials, world, local_bounds,
-                                  bone_buffer, previous_bone_buffer);
+                                  bone_buffer, previous_bone_buffer, m_cast_shadow_, m_rendering_layer_.Masks(),
+                                  m_instance_count_);
 }
 
 void MeshRenderer::OnVisibilityChanged(const bool visible)
@@ -74,10 +99,12 @@ void MeshRenderer::OnVisibilityChanged(const bool visible)
         CrsBridge::RemoveMeshRenderer(m_crs_id_);
 }
 
-void MeshRenderer::SetSharedMesh(const AssetPtr<Mesh> &mesh)
+void MeshRenderer::SetSharedMesh(const AssetPtr<Mesh>& mesh)
 {
     m_shared_mesh_ = mesh;
-    RecalculateBoundingBox();
+    m_enable_calling_
+            ? RecalculateBoundingBox()
+            : DirectX::BoundingBox::CreateFromPoints(bounds, Vector3(-FLT_MAX,-FLT_MAX, -FLT_MAX), Vector3(FLT_MAX,FLT_MAX,FLT_MAX));
 }
 
 void MeshRenderer::DrawBounds()

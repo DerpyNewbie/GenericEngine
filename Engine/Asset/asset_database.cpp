@@ -14,6 +14,7 @@
 #include "Importer/material_importer.h"
 #include "Importer/render_texture_importer.h"
 #include "Importer/texture_2d_importer.h"
+#include "Importer/texture_cube_importer.h"
 
 namespace engine
 {
@@ -40,6 +41,7 @@ void AssetDatabase::Init()
     AssetImporter::Register(std::make_shared<ComputeShaderImporter>());
     AssetImporter::Register(std::make_shared<MaterialImporter>());
     AssetImporter::Register(std::make_shared<Texture2DImporter>());
+    AssetImporter::Register(std::make_shared<TextureCubeImporter>());
     AssetImporter::Register(std::make_shared<FontImporter>());
     AssetImporter::Register(std::make_shared<RenderTextureImporter>());
     AssetImporter::Register(std::make_shared<AudioClipImporter>());

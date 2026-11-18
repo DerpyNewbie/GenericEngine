@@ -122,7 +122,12 @@ int Transform::GetSiblingIndex() const
     const auto parent = Parent();
     if (parent == nullptr)
     {
-        auto root_objects = GameObject()->Scene()->RootGameObjects();
+        // シーンの読み込み中など、まだシーンに入っていない場合は先頭として扱う
+        const auto scene = GameObject()->Scene();
+        if (scene == nullptr)
+            return 0;
+
+        auto root_objects = scene->RootGameObjects();
         const auto itr = std::ranges::find(root_objects, GameObject());
         return static_cast<int>(std::distance(root_objects.begin(), itr));
     }

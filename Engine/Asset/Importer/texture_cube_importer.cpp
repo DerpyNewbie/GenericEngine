@@ -33,8 +33,17 @@ void TextureCubeImporter::OnImport(AssetDescriptor *ctx)
 void TextureCubeImporter::OnExport(AssetDescriptor *ctx)
 {
     const auto texture_cube = std::dynamic_pointer_cast<TextureCube>(ctx->MainObject());
+    if (texture_cube == nullptr)
+    {
+        // ファイルを開く前に確認する（開くと中身が空になるため）
+        ctx->LogImportError("This object cannot be exported with TextureCubeImporter");
+        return;
+    }
+
+    // assertの中で呼ぶとReleaseでは保存されず、空のファイルだけが残る
     Serializer serializer;
     std::ofstream os(ctx->AssetPath());
-    assert(serializer.Save<TextureCube>(os, texture_cube) && "Failed to save TextureCube");
+    if (!serializer.Save<TextureCube>(os, texture_cube))
+        ctx->LogImportError("Failed to save TextureCube");
 }
 }

@@ -101,6 +101,8 @@ void RigidbodyComponent::WriteRigidbody()
     m_bt_rigidbody_->setSpinningFriction(m_spinning_friction_);
     m_bt_rigidbody_->setRestitution(m_bounciness_);
     m_bt_rigidbody_->setDamping(m_linear_damping_, m_angular_damping_);
+    m_bt_rigidbody_->setCcdMotionThreshold(m_ccd_motion_threshold_);
+    m_bt_rigidbody_->setCcdSweptSphereRadius(m_ccd_swept_sphere_radius_);
 
     const auto transform = GameObject()->Transform();
     const auto rot = transform->Rotation();
@@ -663,6 +665,13 @@ void RigidbodyComponent::SetGravity(const bool use_gravity)
 void RigidbodyComponent::SetLockAxis(kLockAxis axis)
 {
     m_lock_axis_ = axis;
+    m_should_write_ = true;
+}
+
+void RigidbodyComponent::SetContinuousCollision(const float motion_threshold, const float swept_sphere_radius)
+{
+    m_ccd_motion_threshold_ = motion_threshold;
+    m_ccd_swept_sphere_radius_ = swept_sphere_radius;
     m_should_write_ = true;
 }
 

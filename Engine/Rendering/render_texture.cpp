@@ -45,7 +45,9 @@ std::shared_ptr<CRS::Texture> RenderTexture::CreateGpuTexture()
     desc.width = std::max(m_width_, 1u);
     desc.height = std::max(m_height_, 1u);
     desc.format = ToGpuFormat(m_format_);
-    desc.usage = CRS::TextureUsage::RenderTarget | CRS::TextureUsage::ShaderResource;
+    // ComputeShaderから書き込めるように(RWTexture2D)、UAVとしても使えるようにしておく
+    desc.usage = CRS::TextureUsage::RenderTarget | CRS::TextureUsage::ShaderResource |
+                 CRS::TextureUsage::UnorderedAccess;
     desc.debug_name = Name();
     return std::make_shared<CRS::Texture>(CrsBridge::Crs().Device(), desc);
 }

@@ -69,6 +69,8 @@ class CameraComponent : public Component, public IRenderReceiver
 
     AssetPtr<RenderTexture> m_render_texture_;
     AssetPtr<DepthTexture> m_depth_texture_;
+    // 描画するレイヤー。再生中は、これと重なるレイヤーのRendererだけを描く
+    Layer m_rendering_layer_;
 
     // CaboRenderingSystemに登録したカメラのID
     CRS::Handle<CRS::CameraTag> m_crs_camera_id_;
@@ -99,6 +101,10 @@ public:
     /// Transformの位置と向きから、右手系のViewMatrixを計算します。
     /// </summary>
     Matrix ViewMatrix() const;
+    /// <summary>
+    /// ワールド座標を、画面（Window）のピクセル座標に変換します。左上が(0, 0)です。
+    /// </summary>
+    Vector2 WorldPosToScreenPos(Vector3 world_pos) const;
 
     /// <summary>
     /// 描画先のRenderTextureを取得します。設定されていない場合は新しく生成します。
@@ -112,6 +118,20 @@ public:
     /// 深度の描画先に設定されているDepthTextureを取得します。設定されていない場合はnullptrを返します。
     /// </summary>
     std::shared_ptr<DepthTexture> TargetDepthTexture() const;
+    /// <summary>
+    /// 描画先のRenderTextureを設定します。空を渡すと、Main Camera以外は描画しなくなります。
+    /// </summary>
+    void SetRenderTexture(const AssetPtr<class RenderTexture> &render_texture)
+    {
+        m_render_texture_ = render_texture;
+    }
+    /// <summary>
+    /// 描画するレイヤーのビットマスクを取得します。
+    /// </summary>
+    uint32_t RenderingLayerMask() const
+    {
+        return m_rendering_layer_.Masks();
+    }
 
     /// <summary>
     /// Main Cameraを取得します。
@@ -139,10 +159,15 @@ public:
                 CEREAL_NVP(m_depth_texture_)
             );
         }
+
+        if (version >= 3)
+        {
+            ar(CEREAL_NVP(m_rendering_layer_));
+        }
     }
 };
 }
 
 CEREAL_CLASS_VERSION(engine::CameraProperty, 1)
 
-CEREAL_CLASS_VERSION(engine::CameraComponent, 2)
+CEREAL_CLASS_VERSION(engine::CameraComponent, 3)

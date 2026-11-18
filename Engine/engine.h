@@ -1,9 +1,4 @@
 ﻿#pragma once
-#ifdef _DEBUG
-#pragma comment(lib, "assimp-vc143-mtd")
-#else
-#pragma comment(lib, "assimp-vc143-mt")
-#endif
 #include "event.h"
 #include "Coroutine/coroutine_manager.h"
 

@@ -34,6 +34,10 @@ void engine::ByteAddressBufferData::SetData(const void *data)
 
 void *engine::ByteAddressBufferData::Data()
 {
+    // 読み込んだデータが要素数より少ない場合(古いシーンなど)は、0で埋めて大きさを合わせる
+    if (m_data_.size() < m_element_count_)
+        m_data_.resize(m_element_count_);
+
     return m_data_.data();
 }
 

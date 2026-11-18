@@ -64,6 +64,14 @@ protected:
     virtual bool IsGpuTextureUpToDate() const;
 
 public:
+    /// <summary>
+    /// 先頭の画像を、1ピクセル4バイトのR,G,B,Aの並び(R8G8B8A8)に変換します。
+    /// WICはファイルによってBGRA・グレースケールなどで返すので、ピクセルを読む前に必ず通します。
+    /// sRGBの画像はsRGBのまま変換するので、バイトの値(ガンマ)は変わりません。
+    /// </summary>
+    /// <returns>変換できた(またはすでにR8G8B8A8だった)場合はtrue</returns>
+    static bool ConvertToRgba8(DirectX::ScratchImage &scratch, DirectX::TexMetadata &metadata);
+
     Texture2D() = default;
     /// <summary>
     /// サイズとフォーマットを指定してTextureを生成します。

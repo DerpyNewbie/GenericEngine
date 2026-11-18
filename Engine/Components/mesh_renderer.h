@@ -21,6 +21,12 @@ protected:
     static bool m_draw_bounds_;
 
     AssetPtr<Mesh> m_shared_mesh_;
+    // 影を落とすかどうか（Skyboxなど、影を落としたくないMeshではfalseにする）
+    bool m_cast_shadow_ = true;
+    // 1回の描画で描くインスタンスの数
+    uint32_t m_instance_count_ = 1;
+    // カリングを行うかどうか
+    bool m_enable_calling_ = true;
 
     // CaboRenderingSystemに登録した描画データのID
     CRS::MeshRendererId m_crs_id_;
@@ -51,6 +57,7 @@ public:
     bool buffer_creation_failed = false;
 
     void OnInspectorGui() override;
+    void OnAwake() override;
     /// <summary>
     /// Meshの描画データをCaboRenderingSystemに登録 / 更新します。
     /// </summary>
@@ -70,6 +77,22 @@ public:
         return m_shared_mesh_;
     }
 
+    /// <summary>
+    /// 1回の描画で描くインスタンスの数を設定します。1より小さい値は1にします。
+    /// </summary>
+    void SetInstanceCount(const uint32_t count)
+    {
+        m_instance_count_ = std::max(count, 1u);
+    }
+
+    /// <summary>
+    /// 1回の描画で描くインスタンスの数を取得します。
+    /// </summary>
+    uint32_t GetInstanceCount() const
+    {
+        return m_instance_count_;
+    }
+
     template <class Archive>
     void serialize(Archive &ar, const uint32_t version)
     {
@@ -77,8 +100,17 @@ public:
             cereal::base_class<Renderer>(this),
             CEREAL_NVP(m_shared_mesh_)
         );
+
+        if (version >= 4)
+            ar(CEREAL_NVP(m_cast_shadow_));
+
+        if (version >= 7)
+            ar(CEREAL_NVP(m_instance_count_));
+
+        if (version >= 8)
+            ar(CEREAL_NVP(m_enable_calling_));
     }
 };
 }
 
-CEREAL_CLASS_VERSION(engine::MeshRenderer, 1)
+CEREAL_CLASS_VERSION(engine::MeshRenderer, 8)

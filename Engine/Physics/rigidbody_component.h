@@ -70,6 +70,10 @@ class RigidbodyComponent : public Component
     bool m_is_static_ = true;
     bool m_use_gravity_ = true;
     kLockAxis m_lock_axis_ = kNone;
+    // 連続衝突判定(CCD)を行う1ステップの移動量。0の場合はCCDを行いません
+    float m_ccd_motion_threshold_ = 0.0F;
+    // CCDで移動を掃引する球の半径
+    float m_ccd_swept_sphere_radius_ = 0.0F;
 
     /// <summary>
     /// まだ作成されていない場合、MotionState、CompoundShape、BulletのRigidbody、Trigger用のGhostObjectを作成します。
@@ -294,6 +298,13 @@ public:
     /// </summary>
     /// <param name="axis">固定する軸</param>
     void SetLockAxis(kLockAxis axis);
+    /// <summary>
+    /// 連続衝突判定(CCD)を設定します。1ステップの移動量がmotion_thresholdを超えると、
+    /// 半径swept_sphere_radiusの球で移動を掃引し、薄い壁のすり抜けを防ぎます。次のシミュレーションの前に反映されます。
+    /// </summary>
+    /// <param name="motion_threshold">CCDを行う1ステップの移動量。0でCCDを行いません</param>
+    /// <param name="swept_sphere_radius">掃引する球の半径。Colliderに収まる大きさにします</param>
+    void SetContinuousCollision(float motion_threshold, float swept_sphere_radius);
 
     /// <summary>
     /// 重心に力を加えます。

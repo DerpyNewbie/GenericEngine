@@ -5,6 +5,7 @@
 #include "Asset/asset_ptr.h"
 #include "Rendering/material.h"
 #include "Rendering/mesh.h"
+#include "Rendering/layer.h"
 
 namespace engine
 {
@@ -15,6 +16,8 @@ class Renderer : public Component, public IRenderReceiver
 {
 protected:
     bool m_is_visible_ = false;
+    // 描画するレイヤー。CameraのRendering Layerと重なるビットがある場合だけ、そのCameraに描かれる
+    Layer m_rendering_layer_;
 
     /// <summary>
     /// 表示状態が変わった時に呼ばれます。非表示になった時に、CaboRenderingSystemから描画データを取り除くのに使います。既定では何もしません。
@@ -55,8 +58,13 @@ public:
         {
             ar(CEREAL_NVP(shared_materials));
         }
+
+        if (version >= 3)
+        {
+            ar(CEREAL_NVP(m_rendering_layer_));
+        }
     }
 };
 }
 
-CEREAL_CLASS_VERSION(engine::Renderer, 2)
+CEREAL_CLASS_VERSION(engine::Renderer, 3)

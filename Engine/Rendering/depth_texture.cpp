@@ -25,6 +25,12 @@ bool DepthTexture::IsGpuTextureUpToDate() const
     return desc.width == std::max(m_width_, 1u) && desc.height == std::max(m_height_, 1u);
 }
 
+void DepthTexture::SetSize(const uint32_t width, const uint32_t height)
+{
+    m_width_ = width;
+    m_height_ = height;
+}
+
 void DepthTexture::OnInspectorGui()
 {
     int width = m_width_;

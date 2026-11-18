@@ -42,7 +42,8 @@ void TextRenderer::OnInspectorGui()
 
 void TextRenderer::Render()
 {
-    CrsBridge::AddUiText(font_data, position, string, color);
+    // originは文字列の中の基準点（UIButtonLabelは中央にする）。positionにoriginが来るように、scale倍して描く
+    CrsBridge::AddUiText(font_data, position, string, color, origin, scale);
 }
 
 Matrix TextRenderer::BoundsOrigin()

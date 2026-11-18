@@ -3,7 +3,9 @@
 #include "gui.h"
 #include "lighting.h"
 #include "skybox.h"
+#include "crs_bridge.h"
 #include "Components/directional_light.h"
+#include "CaboRenderingSystem/render_engine.h"
 
 namespace engine
 {
@@ -19,10 +21,9 @@ void RenderingSettingsComponent::OnInspectorGui()
     bool has_changed = false;
     has_changed |= Gui::PropertyField("Skybox Cube", m_skybox_cube_);
     has_changed |= ShadowCascadeInspector();
-    has_changed |= Gui::PropertyField("Effect Render Queue", m_effect_render_queue_);
+    has_changed |= Gui::PropertyField("Ambient Color", m_ambient_color_);
+    has_changed |= Gui::PropertyField("Ambient Intensity", m_ambient_intensity_);
 
-    ImGui::Checkbox("Apply Settings", &has_changed);
-    
     if (has_changed)
         ApplySettings();
 }
@@ -36,7 +37,10 @@ void RenderingSettingsComponent::ApplySettings() const
     Skybox::Instance()->SetTextureCube(m_skybox_cube_);
     Lighting::Instance()->SetCascadeSlices(m_cascade_slices_);
     DirectionalLight::SetCascadeSlices(m_cascade_slices_);
-    RenderPipeline::SetEffectRenderQueue(m_effect_render_queue_);
+
+    auto ambient = m_ambient_color_ * m_ambient_intensity_;
+    ambient.w = 1.0f;
+    CrsBridge::Crs().Environment().ambient = ambient;
 }
 }
 

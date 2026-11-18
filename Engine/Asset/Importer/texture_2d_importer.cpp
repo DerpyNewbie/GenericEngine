@@ -84,6 +84,13 @@ void Texture2DImporter::OnImport(AssetDescriptor *ctx)
         return;
     }
 
+    // 下のループは1ピクセル4バイトのR,G,B,Aとして読むので、BGRAやグレースケールなどはここでそろえる
+    if (!Texture2D::ConvertToRgba8(scratch, meta))
+    {
+        ctx->LogImportError("Failed to convert texture to R8G8B8A8");
+        return;
+    }
+
     const auto img = scratch.GetImage(0, 0, 0);
     const uint8_t *src = img->pixels;
     const size_t pixel_count = img->width * img->height;
@@ -92,7 +99,8 @@ void Texture2DImporter::OnImport(AssetDescriptor *ctx)
     texture_2d->m_width_ = static_cast<UINT>(meta.width);
     texture_2d->m_height_ = static_cast<UINT>(meta.height);
     texture_2d->m_format_ = meta.format;
-    texture_2d->m_mip_level_ = static_cast<UINT16>(meta.mipLevels);
+    // 読み込むのは先頭のミップだけ
+    texture_2d->m_mip_level_ = 1;
     texture_2d->m_tex_data_.reserve(pixel_count);
 
     for (UINT i = 0; i < pixel_count; ++i)
@@ -103,6 +111,8 @@ void Texture2DImporter::OnImport(AssetDescriptor *ctx)
         const uint8_t a = src[i * 4 + 3];
 
         PackedVector::XMCOLOR color;
+        // XMCOLORはメモリ上で b, g, r, a の順に並ぶ。GPUのテクスチャはR8G8B8A8(r, g, b, aの順)で作るので、
+        // メモリの並びが r, g, b, a になるよう、bにr・rにbを入れる(入れ替えて見えるが、これで正しい)
         color.b = r;
         color.g = g;
         color.r = b;

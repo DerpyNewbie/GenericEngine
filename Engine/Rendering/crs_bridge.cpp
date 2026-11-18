@@ -13,6 +13,8 @@
 #include "Components/camera_component.h"
 #include "engine_time.h"
 #include "CaboRenderingSystem/render_engine.h"
+#include "CaboRenderingSystem/Material/compute_material.h"
+#include "CaboRenderingSystem/Pipeline/Forward/forward_pipeline.h"
 #include "CaboRenderingSystem/RHI/gpu_resources.h"
 #include "CaboRenderingSystem/RHI/D3D12/d3d12_render_device.h"
 
@@ -34,7 +36,27 @@ std::unordered_map<const CameraComponent *, CameraDepthEntry> g_camera_depths;
 std::vector<CRS::LightId> g_lights;
 CRS::CameraId g_fallback_camera;
 bool g_main_camera_submitted = false;
-// BeginFrameからEndFrameの間だけtrue（コマンドリストが有効な間）
+
+/// <summary>
+/// このフレームに描くUIです。render_queueの小さい順（同じなら追加した順）に描きます。
+/// </summary>
+struct PendingUi
+{
+    int queue;
+    std::function<void()> draw;
+};
+
+std::vector<PendingUi> g_pending_ui;
+// 文字の描画順。render_queue(uint16_t)のどれよりも後に描く
+constexpr int kTextUiQueue = 0x10000;
+
+void FlushPendingUi()
+{
+    std::ranges::stable_sort(g_pending_ui, {}, &PendingUi::queue);
+    for (const auto &ui : g_pending_ui)
+        ui.draw();
+    g_pending_ui.clear();
+}// BeginFrameからEndFrameの間だけtrue（コマンドリストが有効な間）
 bool g_is_recording = false;
 
 // 終了時の静的変数の破棄順で問題が起きないよう、解放しない（プロセスの終了で解放される）
@@ -49,7 +71,12 @@ Vector2 WindowSize()
 CRS::TextureHandle GetCameraDepth(const CameraComponent &camera, const uint32_t width, const uint32_t height)
 {
     if (const auto depth_texture = camera.TargetDepthTexture())
+    {
+        const auto depth_desc = CrsBridge::Crs().Device().GetTextureDesc(depth_texture->GpuTexture());
+        if (depth_desc.width != width || depth_desc.height != height)
+            depth_texture->SetSize(width, height);
         return depth_texture->GpuTexture();
+    }
 
     auto &entry = g_camera_depths[&camera];
     if (entry.depth.IsValid() && entry.width == width && entry.height == height)
@@ -154,7 +181,8 @@ void SubmitFallbackCamera()
 void CrsBridge::SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_ptr<Mesh> &mesh,
                                    const std::vector<AssetPtr<Material>> &materials, const Matrix &world,
                                    const DirectX::BoundingBox &local_bounds, const CRS::BufferHandle bone_buffer,
-                                   const CRS::BufferHandle previous_bone_buffer)
+                                   const CRS::BufferHandle previous_bone_buffer, const bool cast_shadow,
+                                   const uint32_t layer_mask, const uint32_t instance_count)
 {
     const auto gpu_data = mesh ? mesh->GpuData() : nullptr;
     if (gpu_data == nullptr)
@@ -171,6 +199,9 @@ void CrsBridge::SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_pt
     data.previous_bone_buffer = previous_bone_buffer;
     data.world = world;
     data.local_bounds = local_bounds;
+    data.cast_shadow = cast_shadow;
+    data.layer_mask = layer_mask;
+    data.instance_count = std::max(instance_count, 1u);
 
     const auto range_count = std::min(materials.size(), gpu_data->parts.size());
     for (size_t i = 0; i < range_count; ++i)
@@ -241,7 +272,16 @@ void CrsBridge::SubmitCamera(CRS::CameraId &id, const CameraComponent &camera)
         property.background_color.R(), property.background_color.G(), property.background_color.B(),
         property.background_color.A()
     };
+    // 再生中はレイヤーで描くものを分ける（3DはRenderTexture用のCamera、画面のCameraはUIだけ、など）。
+    // 編集中はポストエフェクトが動かずRenderTextureの結果が画面に出ないので、すべて描く
+    common.culling_mask = Application::IsPlayMode() ? camera.RenderingLayerMask() : UINT32_MAX;
     crs.Cameras().Update(id, common);
+
+    // RenderTextureに描く場合は、トーンマップせずにHDRのまま書き出す（ポストエフェクトの最後でトーンマップするため）。
+    // exposureが0以下だとtonemap.hlslは値をそのまま出す
+    if (const auto settings = static_cast<CRS::ForwardCameraSettings *>(crs.Cameras().GetSettings(id)))
+        settings->exposure = is_main ? 1.0f : 0.0f;
+
 }
 
 void CrsBridge::RemoveCamera(CRS::CameraId &id)
@@ -274,13 +314,16 @@ void CrsBridge::AddUiImage(const Matrix &screen_matrix, const std::shared_ptr<Ma
             ui_material = material->GetRendererMaterial();
     }
 
-    Crs().Immediate().AddUiQuad(texture, corners, uvs, Color(1, 1, 1, 1), ui_material);
+    const int queue = material != nullptr ? material->render_queue : 5000;
+    g_pending_ui.push_back({queue, [=] {
+        Crs().Immediate().AddUiQuad(texture, corners, uvs, Color(1, 1, 1, 1), ui_material);
+    }});
 }
 
 void CrsBridge::AddUiText(const std::shared_ptr<FontData> &font, const Vector2 position, const std::string &string,
-                          const Color &color)
+                          const Color &color, const Vector2 origin, const float scale)
 {
-    if (font == nullptr || string.empty())
+    if (font == nullptr || string.empty() || scale <= 0.0f)
         return;
 
     const auto texture = font->GpuTexture();
@@ -290,12 +333,13 @@ void CrsBridge::AddUiText(const std::shared_ptr<FontData> &font, const Vector2 p
     const auto &texture_data = font->Texture();
     const auto texture_size = Vector2(static_cast<float>(texture_data.width), static_cast<float>(texture_data.height));
     const auto screen_size = WindowSize();
-    auto &immediate = Crs().Immediate();
+    std::vector<std::function<void()>> glyph_draws;
 
     font->ForEachGlyph(string, [&](const FontData::Glyph &glyph, const Vector2 offset) {
-        const auto top_left = position + offset;
+        // DirectXTKのSpriteFont::DrawStringと同じく、originを中心にscale倍する
+        const auto top_left = position + (offset - origin) * scale;
         const auto size = Vector2(static_cast<float>(glyph.right - glyph.left),
-                                  static_cast<float>(glyph.bottom - glyph.top));
+                                  static_cast<float>(glyph.bottom - glyph.top)) * scale;
 
         const std::array corners = {
             PixelToNdc(top_left, screen_size), PixelToNdc(top_left + Vector2(size.x, 0), screen_size),
@@ -306,8 +350,54 @@ void CrsBridge::AddUiText(const std::shared_ptr<FontData> &font, const Vector2 p
         const auto uv_max = Vector2(static_cast<float>(glyph.right), static_cast<float>(glyph.bottom)) / texture_size;
         const std::array uvs = {uv_min, Vector2(uv_max.x, uv_min.y), Vector2(uv_min.x, uv_max.y), uv_max};
 
-        immediate.AddUiQuad(texture, corners, uvs, color);
+        glyph_draws.push_back([=] {
+            Crs().Immediate().AddUiQuad(texture, corners, uvs, color);
+        });
     });
+
+    // 文字はどのImageよりも手前に描く
+    g_pending_ui.push_back({kTextUiQueue, [glyph_draws = std::move(glyph_draws)] {
+        for (const auto &draw : glyph_draws)
+            draw();
+    }});
+}
+
+namespace
+{
+/// <summary>
+/// リソースの状態を切り替えてから実行し、UAVバリアを張ります。
+/// </summary>
+void RecordDispatch(const CRS::PipelineStateHandle pipeline_state, const CRS::Bindings &bindings,
+                    const uint32_t group_count_x, const uint32_t group_count_y, const uint32_t group_count_z)
+{
+    auto &command_list = g_crs->CommandList();
+    for (const auto &[texture, buffer] : bindings.resources)
+    {
+        if (texture.IsValid())
+            command_list.Transition(texture, CRS::ResourceState::ShaderResource);
+        if (buffer.IsValid())
+            command_list.Transition(buffer, CRS::ResourceState::ShaderResource);
+    }
+    for (const auto &[texture, buffer] : bindings.unordered_access)
+    {
+        if (texture.IsValid())
+            command_list.Transition(texture, CRS::ResourceState::UnorderedAccess);
+        if (buffer.IsValid())
+            command_list.Transition(buffer, CRS::ResourceState::UnorderedAccess);
+    }
+
+    command_list.SetComputePipelineState(pipeline_state);
+    command_list.SetComputeBindings(bindings);
+    command_list.Dispatch(group_count_x, group_count_y, group_count_z);
+
+    for (const auto &[texture, buffer] : bindings.unordered_access)
+    {
+        if (texture.IsValid())
+            command_list.UavBarrier(texture);
+        if (buffer.IsValid())
+            command_list.UavBarrier(buffer);
+    }
+}
 }
 
 bool CrsBridge::DispatchCompute(const std::shared_ptr<ComputeShader> &shader, const CRS::Bindings &bindings,
@@ -326,39 +416,35 @@ bool CrsBridge::DispatchCompute(const std::shared_ptr<ComputeShader> &shader, co
         return false;
     }
 
-    auto &command_list = g_crs->CommandList();
-    for (const auto &[texture, buffer] : bindings.resources)
+    RecordDispatch(shader->PipelineState(), bindings, group_count_x, group_count_y, group_count_z);
+    return true;
+}
+
+bool CrsBridge::DispatchCompute(const CRS::ComputeMaterial &material, const uint32_t group_count_x,
+                                const uint32_t group_count_y, const uint32_t group_count_z)
+{
+    if (!material.PipelineState().IsValid())
     {
-        if (texture.IsValid())
-            command_list.Transition(texture, CRS::ResourceState::ShaderResource);
-        if (buffer.IsValid())
-            command_list.Transition(buffer, CRS::ResourceState::ShaderResource);
-    }
-    for (const auto &[texture, buffer] : bindings.unordered_access)
-    {
-        if (texture.IsValid())
-            command_list.Transition(texture, CRS::ResourceState::UnorderedAccess);
-        if (buffer.IsValid())
-            command_list.Transition(buffer, CRS::ResourceState::UnorderedAccess);
+        Logger::Error<CrsBridge>("DispatchCompute: the compute material has no pipeline state");
+        return false;
     }
 
-    command_list.SetComputePipelineState(shader->PipelineState());
-    command_list.SetComputeBindings(bindings);
-    command_list.Dispatch(group_count_x, group_count_y, group_count_z);
-
-    for (const auto &[texture, buffer] : bindings.unordered_access)
+    if (!g_is_recording)
     {
-        if (texture.IsValid())
-            command_list.UavBarrier(texture);
-        if (buffer.IsValid())
-            command_list.UavBarrier(buffer);
+        Logger::Error<CrsBridge>("DispatchCompute: must be called between BeginFrame and EndFrame (e.g. OnRender)");
+        return false;
     }
+
+    CRS::Bindings bindings;
+    material.Bind(bindings);
+    RecordDispatch(material.PipelineState(), bindings, group_count_x, group_count_y, group_count_z);
     return true;
 }
 
 void CrsBridge::PrepareFrame()
 {
     SubmitGizmoLines();
+    FlushPendingUi();
     SubmitLights();
     SubmitEnvironment();
     SubmitFallbackCamera();
@@ -388,7 +474,10 @@ void CrsBridge::RenderOverlay()
 bool CrsBridge::Init(const HWND hwnd, const uint32_t width, const uint32_t height)
 {
     CRS::ForwardRenderingSettings settings;
-    settings.shader_directory = L"C:/cabotya/Projects/team/Resources/Shaders";
+    // プロジェクトのResources/Shadersにある組み込みのShaderを使う。無ければCRSのDLLの隣のShaders/を使う
+    const auto shader_directory = std::filesystem::current_path() / "Resources" / "Shaders";
+    if (std::filesystem::exists(shader_directory / "crs_common.hlsli"))
+        settings.shader_directory = shader_directory.wstring();
     auto crs = CRS::CreateDefaultRenderEngine(hwnd, width, height, settings);
     if (crs == nullptr)
     {
@@ -412,6 +501,7 @@ void CrsBridge::BeginFrame()
 {
     g_crs->BeginFrame();
     g_is_recording = true;
+    on_frame_begin.Invoke();
 }
 
 void CrsBridge::Render()

@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "font_data.h"
 #include "crs_bridge.h"
+#include "str_util.h"
 #include "CaboRenderingSystem/render_engine.h"
 
 namespace engine
@@ -152,22 +153,22 @@ const FontData::Glyph *FontData::FindGlyph(const uint32_t character) const
 void FontData::ForEachGlyph(const std::string &string,
                             const std::function<void(const Glyph &, Vector2)> &action) const
 {
-    // DirectXTKのSpriteFontと同じ並べ方
+    // DirectXTKのSpriteFontと同じ並べ方。文字列はUTF-8として読む（旧エンジンのSpriteFont::DrawStringと同じ）
     float x = 0;
     float y = 0;
-    for (const auto c : string)
+    for (const auto c : StringUtil::ConvertToWString(string, CP_UTF8))
     {
-        if (c == '\r')
+        if (c == L'\r')
             continue;
 
-        if (c == '\n')
+        if (c == L'\n')
         {
             x = 0;
             y += m_line_spacing_;
             continue;
         }
 
-        const auto glyph = FindGlyph(static_cast<unsigned char>(c));
+        const auto glyph = FindGlyph(static_cast<uint32_t>(c));
         if (glyph == nullptr)
             continue;
 
@@ -175,10 +176,20 @@ void FontData::ForEachGlyph(const std::string &string,
 
         const auto width = static_cast<float>(glyph->right - glyph->left);
         const auto height = static_cast<float>(glyph->bottom - glyph->top);
-        if (!std::isspace(static_cast<unsigned char>(c)) || width > 1 || height > 1)
+        if (!iswspace(c) || width > 1 || height > 1)
             action(*glyph, Vector2(x, y + glyph->y_offset));
 
         x += width + glyph->x_advance;
     }
+}
+
+Vector2 FontData::MeasureString(const std::string &string) const
+{
+    Vector2 size;
+    ForEachGlyph(string, [&](const Glyph &glyph, const Vector2 position) {
+        size.x = std::max(size.x, position.x + static_cast<float>(glyph.right - glyph.left));
+        size.y = std::max(size.y, position.y + static_cast<float>(glyph.bottom - glyph.top));
+    });
+    return size;
 }
 }

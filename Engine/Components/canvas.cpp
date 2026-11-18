@@ -50,7 +50,8 @@ bool RendererComparator::operator()(const std::shared_ptr<Renderer2D> &a, const 
         ++itr;
     }
 
-    return false;
+    // 途中まで同じ並びなら、浅い(親に近い)方を先に描く。
+    return a_sibling_indices.size() < b_sibling_indices.size();
 }
 
 void Canvas::OnInspectorGui()
@@ -62,8 +63,11 @@ void Canvas::OnInspectorGui()
 void Canvas::OnAwake()
 {
     Renderer::OnAwake();
-    m_canvas_size_ = Vector2{static_cast<float>(Application::WindowWidth()),
-                             static_cast<float>(Application::WindowHeight())};
+    // 保存されたサイズを基準の解像度として使い、Windowの大きさに合わせて拡大縮小する（旧エンジンと同じ）。
+    // 新しく作ったCanvasなどでサイズが無い場合だけ、Windowのサイズにする
+    if (m_canvas_size_.x <= 0.0f || m_canvas_size_.y <= 0.0f)
+        m_canvas_size_ = Vector2{static_cast<float>(Application::WindowWidth()),
+                                 static_cast<float>(Application::WindowHeight())};
     if (m_target_camera_.Lock() == nullptr)
         m_target_camera_ = AssetPtr<CameraComponent>::FromManaged(CameraComponent::Main());
 }
@@ -87,7 +91,13 @@ void Canvas::Render()
         return;
 
     for (const auto it : m_child_renderers_)
+    {
+        // OnStartで子をすべて登録しているので、非アクティブなものはここで除く
+        if (!it->GameObject()->IsActiveInHierarchy())
+            continue;
+
         it->Render();
+    }
 }
 
 Vector2 Canvas::CanvasSize() const

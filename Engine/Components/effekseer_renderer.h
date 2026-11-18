@@ -18,6 +18,10 @@ class EffekseerRenderer : public Renderer
     void SetRotation(Quaternion rot) const;
     void SetScale(Vector3 scale) const;
     void SetSpeed(float speed) const;
+    /// <summary>
+    /// RendererのレイヤーをEffekseerのエフェクトに設定します。カメラのculling_maskで描き分けるために使います。
+    /// </summary>
+    void ApplyLayer() const;
 
 public:
     void Play();

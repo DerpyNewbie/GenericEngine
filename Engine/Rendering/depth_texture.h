@@ -21,6 +21,12 @@ protected:
 public:
     void OnInspectorGui() override;
 
+    /// <summary>
+    /// サイズを設定します。GPU上のテクスチャは次に使う時に作り直します。
+    /// 深度は描画先と同じサイズでないと描けないので、Cameraが描画先に合わせて呼びます。
+    /// </summary>
+    void SetSize(uint32_t width, uint32_t height);
+
     template <class Archive>
     void serialize(Archive &ar, const uint32_t version)
     {

@@ -7,6 +7,7 @@
 #include "texture2d.h"
 #include "texture_cube.h"
 #include "CaboRenderingSystem/render_engine.h"
+#include "CaboRenderingSystem/Material/shader_parameters.h"
 
 namespace engine
 {
@@ -65,6 +66,8 @@ constexpr kConstantBufferDataType DataTypeOf()
 
 // SetGlobal〜で設定された値の書き込み方。後から作ったMaterialにも書き込むために、名前ごとに覚えておく
 std::unordered_map<std::string, std::function<void(Material &)>> g_global_writers;
+// SetGlobal〜で設定された値の、Material以外（ComputeMaterialなど）への書き込み方。名前ごとに覚えておく
+std::unordered_map<std::string, std::function<void(CRS::ShaderParameters &)>> g_global_parameter_writers;
 
 /// <summary>
 /// 今あるすべてのMaterialに対してactionを呼びます。
@@ -86,6 +89,12 @@ void Material::ApplyGlobals()
         writer(*this);
 }
 
+void Material::ApplyGlobals(CRS::ShaderParameters &parameters)
+{
+    for (const auto &writer : g_global_parameter_writers | std::views::values)
+        writer(parameters);
+}
+
 void Material::SetGlobalMaterialWriter(const std::string &name, std::function<void(Material &)> writer)
 {
     ForEachMaterial([&](Material &material) {
@@ -104,6 +113,10 @@ void Material::SetGlobalWriter(const std::string &name, std::function<void(Mater
 
 void Material::SetGlobalBuffer(const std::string &name, const CRS::BufferHandle buffer)
 {
+    g_global_parameter_writers[name] = [name, buffer](CRS::ShaderParameters &parameters) {
+        if (parameters.HasResource(name))
+            parameters.SetBuffer(name, buffer);
+    };
     SetGlobalMaterialWriter(name, [name, buffer](Material &material) {
         // バッファを持たないMaterialには何もしない（警告も出さない）
         if (material.shared_material_block == nullptr ||
@@ -143,6 +156,11 @@ void Material::SetBufferOverride(const std::string &name, const CRS::BufferHandl
 template <typename T>
 void Material::SetGlobalValue(const std::string &name, const T &value)
 {
+    g_global_parameter_writers[name] = [name, value](CRS::ShaderParameters &parameters) {
+        if (parameters.HasProperty(name))
+            parameters.SetData(name, &value, sizeof(T));
+    };
+
     // 同じ名前・型の変数があれば書き込む。無ければ何もしない（警告も出さない）
     SetGlobalWriter(name, [name, value](MaterialBlock &block) {
         const auto constant_buffer = block.FindConstantBufferData(name);

@@ -1,11 +1,6 @@
 ﻿#include "pch.h"
 
-#pragma once
-#ifdef _DEBUG
-#pragma comment(lib, "assimp-vc143-mtd")
-#else
-#pragma comment(lib, "assimp-vc143-mt")
-#endif
+// assimpのlibはvcxprojでvcpkg_installedのlibをまとめてリンクしている（名前がツールセットで変わるため、ここでは指定しない）
 
 #include "engine.h"
 #include "component_factory.h"
@@ -87,6 +82,7 @@ void Engine::Tick()
     Profiler::End("Coroutine");
 
     Profiler::Begin("Draw Call");
+    EffekseerController::Update();
     CrsBridge::BeginFrame();
     UpdateManager::InvokeRender();
     CrsBridge::Render();

@@ -49,6 +49,14 @@ public:
     }
 
     /// <summary>
+    /// コンパイル済みのShaderのハンドルを取得します。未コンパイルの場合は無効なハンドルです。
+    /// </summary>
+    CRS::ShaderHandle ShaderHandle() const
+    {
+        return m_shader_.GetHandle();
+    }
+
+    /// <summary>
     /// コンパイル結果のリフレクションを取得します。IsValid()がtrueの場合のみ呼べます。
     /// </summary>
     const CRS::ShaderReflection &Reflection() const

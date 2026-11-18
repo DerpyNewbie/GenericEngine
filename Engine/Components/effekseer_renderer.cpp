@@ -55,6 +55,17 @@ void engine::EffekseerRenderer::SetSpeed(const float speed) const
     EffekseerController::Manager()->SetSpeed(m_effect_handle_, speed);
 }
 
+void engine::EffekseerRenderer::ApplyLayer() const
+{
+    // Effekseerのエフェクトはレイヤーを1つしか持てないので、一番小さい有効なレイヤーを使う。
+    // 描画時にカメラのculling_maskと照らし合わせて、描くカメラを選ぶ
+    const auto masks = m_rendering_layer_.Masks();
+    const auto manager = EffekseerController::Manager();
+    manager->SetShown(m_effect_handle_, masks != 0);
+    if (masks != 0)
+        manager->SetLayer(m_effect_handle_, static_cast<int32_t>(std::countr_zero(masks)));
+}
+
 void engine::EffekseerRenderer::OnUpdate()
 {
     const auto transform = GameObject()->Transform();
@@ -66,6 +77,7 @@ void engine::EffekseerRenderer::OnUpdate()
     SetRotation(rotation);
     SetScale(scale);
     SetSpeed(m_play_speed_);
+    ApplyLayer();
 }
 
 void engine::EffekseerRenderer::OnDestroy()
@@ -85,6 +97,7 @@ void engine::EffekseerRenderer::Play()
     SetRotation(rotation);
     SetScale(scale);
     SetSpeed(m_play_speed_);
+    ApplyLayer();
 }
 
 void engine::EffekseerRenderer::Stop() const

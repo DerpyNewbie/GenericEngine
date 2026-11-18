@@ -1,10 +1,5 @@
 ﻿#include "pch.h"
 
-#ifdef _DEBUG
-#pragma comment(lib, "assimp-vc143-mtd.lib")
-#else
-#pragma comment(lib, "assimp-vc143-mt.lib")
-#endif
 
 #include <assimp/mesh.h>
 #include <assimp/scene.h>

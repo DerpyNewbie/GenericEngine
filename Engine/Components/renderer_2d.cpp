@@ -39,7 +39,8 @@ Rect Renderer2D::NormalizedRect() const
         return Rect{Vector2::Zero, Vector2::Zero};
     }
 
-    const auto canvas_size = m_canvas_->CanvasSize();
+    // 画面の正規化座標は-1..1（幅2）なので、Canvasの半分のサイズで割る
+    const auto canvas_size = m_canvas_->CanvasSize() * 0.5f;
     const auto rect_transform = GameObject()->GetComponent<RectTransform>();
     const auto rect = rect_transform->CalculateScreenRect();
     return Rect{rect.pos / canvas_size, rect.size / canvas_size};

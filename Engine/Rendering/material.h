@@ -4,6 +4,11 @@
 #include "CaboRenderingSystem/Material/material_id.h"
 #include "CaboRenderingSystem/RHI/gpu_resources.h"
 
+namespace CRS
+{
+class ShaderParameters;
+}
+
 namespace engine
 {
 class Texture2D;
@@ -199,6 +204,11 @@ public:
     /// </summary>
     static void SetGlobalBuffer(const std::string &name, CRS::BufferHandle buffer);
     static void SetGlobalSampler(const std::string &name, CRS::Filter filter, CRS::AddressMode address);
+    /// <summary>
+    /// SetGlobal〜で設定された定数とバッファ（SetGlobalBuffer(name, handle)）のうち、parametersのShaderに同じ名前があるものを書き込みます。
+    /// ComputeMaterialなど、Material以外でグローバルな値を使う場合に呼びます。
+    /// </summary>
+    static void ApplyGlobals(CRS::ShaderParameters &parameters);
 
     /// <summary>
     /// 描画に使うCaboRenderingSystemのマテリアルを取得します。未作成やShaderが変わった場合は作り、値が変わっていれば反映します。

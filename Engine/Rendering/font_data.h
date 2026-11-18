@@ -88,5 +88,10 @@ public:
     /// <param name="string">文字列（ASCII）</param>
     /// <param name="action">(文字の情報, 描く位置)を受け取る関数</param>
     void ForEachGlyph(const std::string &string, const std::function<void(const Glyph &, Vector2)> &action) const;
+    /// <summary>
+    /// 文字列を描いた時の大きさ（ピクセル）を取得します。改行に対応します。
+    /// </summary>
+    /// <param name="string">文字列（ASCII）</param>
+    Vector2 MeasureString(const std::string &string) const;
 };
 }

@@ -26,6 +26,11 @@ void GameObject::OnConstructed()
 
 void GameObject::OnDeserialized()
 {
+    // 読み込めなかったComponent(nullptr)は取り除く
+    const auto removed = std::erase(m_components_, nullptr);
+    if (removed > 0)
+        Logger::Warn<GameObject>("Removed %zu missing component(s) from '%s'", removed, Name().c_str());
+
     UpdateActiveInHierarchy(!Application::IsPlayMode());
 }
 
@@ -176,8 +181,13 @@ void GameObject::UpdateActiveInHierarchy(const bool invoke_component_events)
 
     if (invoke_component_events)
     {
-        for (const auto &component : m_components_)
+        // OnEnabled / OnDisabledの中でComponentが追加・削除されることがあるので、コピーに対して回す
+        const auto components = m_components_;
+        for (const auto &component : components)
         {
+            if (component == nullptr)
+                continue;
+
             if (m_is_active_in_hierarchy_)
             {
                 component->InvokeOnEnabled();

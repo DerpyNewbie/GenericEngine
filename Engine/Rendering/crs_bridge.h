@@ -9,6 +9,7 @@
 
 namespace CRS
 {
+class ComputeMaterial;
 class RenderEngine;
 class D3D12RenderDevice;
 }
@@ -40,6 +41,10 @@ public:
     /// Device().NativeCommandList()に直接記録します（EditorのImGuiなど）。
     /// </summary>
     inline static Event<> on_overlay_render;
+    /// <summary>
+    /// BeginFrameの直後（コマンドリストが使えるようになった時）に呼ばれます。予約されたComputeShaderの実行などに使います。
+    /// </summary>
+    inline static Event<> on_frame_begin;
 
     /// <summary>
     /// CRS（D3D12デバイスとForwardパイプライン）を作成します。
@@ -82,10 +87,14 @@ public:
     /// <param name="local_bounds">worldを基準としたbounds（カリングに使います）</param>
     /// <param name="bone_buffer">スキニングに使うボーン行列のBuffer。使わない場合は無効なハンドル</param>
     /// <param name="previous_bone_buffer">前フレームのボーン行列のBuffer（モーションベクトル用）。無効ならbone_bufferを使う</param>
+    /// <param name="cast_shadow">影を落とすかどうか</param>
+    /// <param name="layer_mask">描画するレイヤー。Cameraのレイヤーと重なるビットが無ければ、そのCameraには描かない</param>
+    /// <param name="instance_count">1回の描画で描くインスタンスの数（DrawIndexedInstancedのinstance count）</param>
     static void SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_ptr<Mesh> &mesh,
                                    const std::vector<AssetPtr<Material>> &materials, const Matrix &world,
                                    const DirectX::BoundingBox &local_bounds, CRS::BufferHandle bone_buffer = {},
-                                   CRS::BufferHandle previous_bone_buffer = {});
+                                   CRS::BufferHandle previous_bone_buffer = {}, bool cast_shadow = true,
+                                   uint32_t layer_mask = 1, uint32_t instance_count = 1);
     /// <summary>
     /// Meshの描画データをCRSから取り除きます。
     /// </summary>
@@ -110,11 +119,13 @@ public:
     /// 文字列をUIとして描きます（このフレームのみ）。
     /// </summary>
     /// <param name="font">使用するFont</param>
-    /// <param name="position">左上の位置（画面のピクセル座標）</param>
+    /// <param name="position">originを置く位置（画面のピクセル座標）</param>
     /// <param name="string">文字列</param>
     /// <param name="color">文字色</param>
+    /// <param name="origin">文字列の中の基準点（拡大前のピクセル。左上が(0, 0)）</param>
+    /// <param name="scale">拡大率</param>
     static void AddUiText(const std::shared_ptr<FontData> &font, Vector2 position, const std::string &string,
-                          const Color &color);
+                          const Color &color, Vector2 origin = Vector2::Zero, float scale = 1.0f);
 
     /// <summary>
     /// ComputeShaderを実行します。BeginFrameとEndFrameの間（OnDrawなど）でのみ呼べます。
@@ -128,5 +139,12 @@ public:
     /// <returns>実行のコマンドを記録できた場合はtrue</returns>
     static bool DispatchCompute(const std::shared_ptr<ComputeShader> &shader, const CRS::Bindings &bindings,
                                 uint32_t group_count_x, uint32_t group_count_y = 1, uint32_t group_count_z = 1);
+    /// <summary>
+    /// CRSのComputeMaterial（PSOと値）で実行します。BeginFrameとEndFrameの間（OnRenderなど）でのみ呼べます。
+    /// UAVとリソースの状態は自動で切り替え、実行後にUAVバリアを張ります。
+    /// </summary>
+    /// <returns>実行のコマンドを記録できた場合はtrue</returns>
+    static bool DispatchCompute(const CRS::ComputeMaterial &material, uint32_t group_count_x,
+                                uint32_t group_count_y = 1, uint32_t group_count_z = 1);
 };
 }

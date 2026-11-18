@@ -73,7 +73,7 @@ void BillboardRenderer::Render()
 {
     auto world_matrix = GameObject()->Transform()->WorldMatrix();
     CrsBridge::SubmitMeshRenderer(m_crs_id_, Primitives::GetQuadMesh(), shared_materials, LookAtCamera(world_matrix),
-                                  bounds);
+                                  bounds, {}, {}, true, m_rendering_layer_.Masks());
 }
 
 Matrix BillboardRenderer::BoundsOrigin()

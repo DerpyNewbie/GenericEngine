@@ -74,6 +74,32 @@ void Texture2D::LoadFromAiTexture(aiTexture *ai_texture)
     }
 }
 
+bool Texture2D::ConvertToRgba8(ScratchImage &scratch, TexMetadata &metadata)
+{
+    const auto format = scratch.GetMetadata().format;
+    if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+    {
+        metadata = scratch.GetMetadata();
+        return true;
+    }
+
+    // sRGBかどうかを合わせて変換する(違うと値がガンマ変換されてしまう)
+    const auto target = IsSRGB(format) ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
+    ScratchImage converted;
+    HRESULT hr;
+    if (IsCompressed(format))
+        hr = Decompress(*scratch.GetImage(0, 0, 0), target, converted);
+    else
+        hr = Convert(*scratch.GetImage(0, 0, 0), target, TEX_FILTER_DEFAULT, TEX_THRESHOLD_DEFAULT, converted);
+
+    if (FAILED(hr))
+        return false;
+
+    scratch = std::move(converted);
+    metadata = scratch.GetMetadata();
+    return true;
+}
+
 void Texture2D::LoadMetadata(const path &file_path, TexMetadata &metadata, ScratchImage &scratch)
 {
     const auto format = GetImageFormat(file_path);
@@ -142,6 +168,13 @@ std::vector<PackedVector::XMCOLOR> Texture2D::GetPixels()
 
     LoadMetadata(path, metadata, scratch);
 
+    // 下のループは1ピクセル4バイトのR,G,B,Aとして読むので、BGRAやグレースケールはここでそろえる
+    if (scratch.GetImageCount() == 0 || !ConvertToRgba8(scratch, metadata))
+    {
+        Logger::Error<Texture2D>("Failed to convert texture to R8G8B8A8: %s", path.string().c_str());
+        return m_tex_data_;
+    }
+
     const auto img = scratch.GetImage(0, 0, 0);
     const uint8_t *src = img->pixels;
     const size_t pixel_count = img->width * img->height;
@@ -149,7 +182,8 @@ std::vector<PackedVector::XMCOLOR> Texture2D::GetPixels()
     m_width_ = static_cast<UINT>(metadata.width);
     m_height_ = static_cast<UINT>(metadata.height);
     m_format_ = metadata.format;
-    m_mip_level_ = static_cast<UINT16>(metadata.mipLevels);
+    // 読み込むのは先頭のミップだけ
+    m_mip_level_ = 1;
     result.reserve(pixel_count);
 
     for (UINT i = 0; i < pixel_count; ++i)
@@ -216,7 +250,8 @@ std::shared_ptr<CRS::Texture> Texture2D::CreateGpuTexture()
     CRS::TextureDesc desc;
     desc.width = Width();
     desc.height = Height();
-    desc.format = CRS::Format::R8G8B8A8_UNorm;
+    // sRGBの画像はsRGBのテクスチャで作り、サンプリング時にリニアへ変換させる（旧エンジンと同じ見た目にする）
+    desc.format = IsSRGB(Format()) ? CRS::Format::R8G8B8A8_UNorm_sRGB : CRS::Format::R8G8B8A8_UNorm;
     desc.usage = CRS::TextureUsage::ShaderResource;
     desc.initial_data = pixels.data();
     desc.initial_row_pitch = desc.width * sizeof(PackedVector::XMCOLOR);
