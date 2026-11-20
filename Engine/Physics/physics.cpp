@@ -7,6 +7,51 @@
 #include "rigidbody_component.h"
 #include "update_manager.h"
 
+namespace
+{
+/// Static / KinematicなRigidbodyだけを対象に、移動方向に向かってくる面との最初の当たりを探すCallbackです。
+class StaticSweepCallback : public btCollisionWorld::ClosestConvexResultCallback
+{
+    btVector3 m_direction_;
+
+public:
+    StaticSweepCallback(const btVector3 &from, const btVector3 &to) :
+        ClosestConvexResultCallback(from, to),
+        m_direction_(to - from)
+    { }
+
+    bool needsCollision(btBroadphaseProxy *proxy0) const override
+    {
+        if (!ClosestConvexResultCallback::needsCollision(proxy0))
+        {
+            return false;
+        }
+
+        const auto object = static_cast<const btCollisionObject *>(proxy0->m_clientObject);
+        if (object->getInternalType() == btCollisionObject::CO_GHOST_OBJECT || !object->hasContactResponse())
+        {
+            return false;
+        }
+
+        return object->isStaticOrKinematicObject();
+    }
+
+    btScalar addSingleResult(btCollisionWorld::LocalConvexResult &convex_result, const bool normal_in_world_space) override
+    {
+        const btVector3 normal = normal_in_world_space
+                                 ? convex_result.m_hitNormalLocal
+                                 : convex_result.m_hitCollisionObject->getWorldTransform().getBasis() * convex_result.m_hitNormalLocal;
+        // 離れる向きの面は無視する(重なった状態から抜け出す移動を止めないため)
+        if (normal.dot(m_direction_) >= 0)
+        {
+            return 1;
+        }
+
+        return ClosestConvexResultCallback::addSingleResult(convex_result, normal_in_world_space);
+    }
+};
+}
+
 namespace engine
 {
 std::shared_ptr<Physics> Physics::m_instance_;
@@ -218,7 +263,16 @@ void Physics::OnFixedUpdate()
         rb->OnPrePhysicsUpdate();
     }
 
-    m_world_->stepSimulation(Time::Get()->FixedDeltaTime(), 0);
+    const float fixed_delta_time = Time::Get()->FixedDeltaTime();
+    if (m_sub_steps_ <= 1)
+    {
+        m_world_->stepSimulation(fixed_delta_time, 0);
+    }
+    else
+    {
+        // 端数が出ても取りこぼさないよう、最大数を1つ多く取る
+        m_world_->stepSimulation(fixed_delta_time, m_sub_steps_ + 1, fixed_delta_time / static_cast<float>(m_sub_steps_));
+    }
 
     for (auto weak_rb : m_rigidbodies_)
     {
@@ -245,6 +299,41 @@ void Physics::DebugDraw()
 Vector3 Physics::Gravity()
 {
     return m_instance_->m_gravity_;
+}
+
+bool Physics::CapsuleSweep(const Vector3 &from, const Vector3 &to, const float radius, const float cylinder_height, SweepHit &hit)
+{
+    if ((to - from).LengthSquared() <= 0)
+    {
+        return false;
+    }
+
+    const btCapsuleShape capsule(radius, std::max(cylinder_height, 0.0F));
+    const btVector3 bt_from(from.x, from.y, from.z);
+    const btVector3 bt_to(to.x, to.y, to.z);
+
+    btTransform from_transform = btTransform::getIdentity();
+    from_transform.setOrigin(bt_from);
+    btTransform to_transform = btTransform::getIdentity();
+    to_transform.setOrigin(bt_to);
+
+    StaticSweepCallback callback(bt_from, bt_to);
+    m_instance_->m_world_->convexSweepTest(&capsule, from_transform, to_transform, callback);
+    if (!callback.hasHit())
+    {
+        return false;
+    }
+
+    hit.fraction = callback.m_closestHitFraction;
+    hit.normal = Vector3{callback.m_hitNormalWorld.x(), callback.m_hitNormalWorld.y(), callback.m_hitNormalWorld.z()};
+    hit.normal.Normalize();
+    hit.point = Vector3{callback.m_hitPointWorld.x(), callback.m_hitPointWorld.y(), callback.m_hitPointWorld.z()};
+    return true;
+}
+
+void Physics::SetSubSteps(const int sub_steps)
+{
+    m_instance_->m_sub_steps_ = std::max(sub_steps, 1);
 }
 
 void Physics::SetGravity(const Vector3 &gravity)

@@ -10,6 +10,19 @@ namespace engine
 class RigidbodyComponent;
 
 /// <summary>
+/// 形状を移動させたときに、最初に当たった位置の情報です。
+/// </summary>
+struct SweepHit
+{
+    /// 移動量のうち、当たるまでに進めた割合(0 ~ 1)
+    float fraction = 1.0F;
+    /// 当たった面の法線(World空間)。移動してきた側を向きます
+    Vector3 normal = Vector3::Up;
+    /// 当たった位置(World空間)
+    Vector3 point = Vector3::Zero;
+};
+
+/// <summary>
 /// Bulletを使った物理シミュレーションを管理するクラスです。
 /// </summary>
 class Physics : public IFixedUpdateReceiver
@@ -19,6 +32,8 @@ class Physics : public IFixedUpdateReceiver
 
     static std::shared_ptr<Physics> m_instance_;
     Vector3 m_gravity_;
+    // 1回のFixedUpdateで物理を何回に分けて進めるか
+    int m_sub_steps_ = 1;
 
     std::unique_ptr<btCollisionConfiguration> m_collision_configuration_;
     std::unique_ptr<btCollisionDispatcher> m_dispatcher_;
@@ -125,6 +140,23 @@ public:
     /// </summary>
     /// <param name="gravity">重力</param>
     static void SetGravity(const Vector3 &gravity);
+    /// <summary>
+    /// 1回のFixedUpdateで物理を何回に分けて進めるかを設定します。
+    /// 増やすと1回あたりの移動量が小さくなり、速い物体が薄い壁をすり抜けにくくなります。
+    /// </summary>
+    /// <param name="sub_steps">分割数。1以上</param>
+    static void SetSubSteps(int sub_steps);
+    /// <summary>
+    /// Y軸に沿ったCapsuleをfromからtoまで移動させ、最初に当たるStatic / KinematicなRigidbodyを調べます。
+    /// Dynamicな物体とTriggerは無視します。また、移動方向から離れる向きの面(既に重なっていて抜け出す方向など)も無視します。
+    /// </summary>
+    /// <param name="from">移動開始時のCapsuleの中心(World空間)</param>
+    /// <param name="to">移動終了時のCapsuleの中心(World空間)</param>
+    /// <param name="radius">Capsuleの半径</param>
+    /// <param name="cylinder_height">Capsuleの円柱部分の高さ(両端の半球を含まない)</param>
+    /// <param name="hit">当たった場合、その情報</param>
+    /// <returns>当たった場合 true</returns>
+    static bool CapsuleSweep(const Vector3 &from, const Vector3 &to, float radius, float cylinder_height, SweepHit &hit);
 
 };
 }
