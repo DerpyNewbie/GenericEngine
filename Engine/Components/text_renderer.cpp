@@ -2,6 +2,7 @@
 #include "gui.h"
 #include "text_renderer.h"
 #include "game_object.h"
+#include "application.h"
 #include "Components/camera_component.h"
 #include "Rendering/crs_bridge.h"
 
@@ -40,10 +41,21 @@ void TextRenderer::OnInspectorGui()
     }
 }
 
+Vector2 TextRenderer::ScreenScale()
+{
+    // シーンの文字は、既定のWindow(1920x1080に枠の分を足した大きさ)のピクセル座標で配置されている
+    constexpr float reference_width = 1936.0f;
+    constexpr float reference_height = 1119.0f;
+    return Vector2(static_cast<float>(Application::WindowWidth()) / reference_width,
+                   static_cast<float>(Application::WindowHeight()) / reference_height);
+}
+
 void TextRenderer::Render()
 {
+    const auto screen_scale = ScreenScale();
     // originは文字列の中の基準点（UIButtonLabelは中央にする）。positionにoriginが来るように、scale倍して描く
-    CrsBridge::AddUiText(font_data, position, string, color, origin, scale);
+    CrsBridge::AddUiText(font_data, position * screen_scale, string, color, origin,
+                         scale * std::min(screen_scale.x, screen_scale.y));
 }
 
 Matrix TextRenderer::BoundsOrigin()

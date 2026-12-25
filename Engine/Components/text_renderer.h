@@ -23,7 +23,13 @@ public:
 
     void OnInspectorGui() override;
     /// <summary>
-    /// 文字列を、CaboRenderingSystemのUIとして登録します。
+    /// positionとscaleの基準になる画面(既定のWindow)に対する、今のWindowの大きさの割合を返します。
+    /// Windowのピクセル座標をpositionに設定するときは、この値で割ります。
+    /// </summary>
+    static Vector2 ScreenScale();
+
+    /// <summary>
+    /// 文字列を、Windowの大きさに合わせて拡大縮小し、CaboRenderingSystemのUIとして登録します。
     /// </summary>
     void Render() override;
 
