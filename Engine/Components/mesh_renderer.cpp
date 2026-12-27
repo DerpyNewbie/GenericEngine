@@ -90,7 +90,7 @@ void MeshRenderer::SubmitToRenderer(const Matrix& world, const DirectX::Bounding
 {
     CrsBridge::SubmitMeshRenderer(m_crs_id_, m_shared_mesh_, shared_materials, world, local_bounds,
                                   bone_buffer, previous_bone_buffer, m_cast_shadow_, m_rendering_layer_.Masks(),
-                                  m_instance_count_);
+                                  m_instance_count_, m_instance_bounds_);
 }
 
 void MeshRenderer::OnVisibilityChanged(const bool visible)

@@ -182,7 +182,8 @@ void CrsBridge::SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_pt
                                    const std::vector<AssetPtr<Material>> &materials, const Matrix &world,
                                    const DirectX::BoundingBox &local_bounds, const CRS::BufferHandle bone_buffer,
                                    const CRS::BufferHandle previous_bone_buffer, const bool cast_shadow,
-                                   const uint32_t layer_mask, const uint32_t instance_count)
+                                   const uint32_t layer_mask, const uint32_t instance_count,
+                                   const CRS::BufferHandle instance_bounds)
 {
     const auto gpu_data = mesh ? mesh->GpuData() : nullptr;
     if (gpu_data == nullptr)
@@ -202,6 +203,7 @@ void CrsBridge::SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_pt
     data.cast_shadow = cast_shadow;
     data.layer_mask = layer_mask;
     data.instance_count = std::max(instance_count, 1u);
+    data.instance_bounds = instance_bounds;
 
     const auto range_count = std::min(materials.size(), gpu_data->parts.size());
     for (size_t i = 0; i < range_count; ++i)
@@ -506,6 +508,7 @@ void CrsBridge::BeginFrame()
 
 void CrsBridge::Render()
 {
+    on_before_render.Invoke();
     PrepareFrame();
 
     const auto time = Time::Get();

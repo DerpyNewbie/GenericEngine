@@ -45,6 +45,11 @@ public:
     /// BeginFrameの直後（コマンドリストが使えるようになった時）に呼ばれます。予約されたComputeShaderの実行などに使います。
     /// </summary>
     inline static Event<> on_frame_begin;
+    /// <summary>
+    /// CRSでの描画の直前に呼ばれます。このフレームのComputeShaderはすべて記録済みで、コマンドリストはまだ使えます。
+    /// 描画に使う値を、更新し終わったバッファから計算する場合に使います。
+    /// </summary>
+    inline static Event<> on_before_render;
 
     /// <summary>
     /// CRS（D3D12デバイスとForwardパイプライン）を作成します。
@@ -90,11 +95,14 @@ public:
     /// <param name="cast_shadow">影を落とすかどうか</param>
     /// <param name="layer_mask">描画するレイヤー。Cameraのレイヤーと重なるビットが無ければ、そのCameraには描かない</param>
     /// <param name="instance_count">1回の描画で描くインスタンスの数（DrawIndexedInstancedのinstance count）</param>
+    /// <param name="instance_bounds">インスタンスごとの包む球のBuffer。有効なら、見えるインスタンスだけをGPUで選んで描く
+    /// （CRS::MeshRendererData::instance_boundsを参照）</param>
     static void SubmitMeshRenderer(CRS::MeshRendererId &id, const std::shared_ptr<Mesh> &mesh,
                                    const std::vector<AssetPtr<Material>> &materials, const Matrix &world,
                                    const DirectX::BoundingBox &local_bounds, CRS::BufferHandle bone_buffer = {},
                                    CRS::BufferHandle previous_bone_buffer = {}, bool cast_shadow = true,
-                                   uint32_t layer_mask = 1, uint32_t instance_count = 1);
+                                   uint32_t layer_mask = 1, uint32_t instance_count = 1,
+                                   CRS::BufferHandle instance_bounds = {});
     /// <summary>
     /// Meshの描画データをCRSから取り除きます。
     /// </summary>

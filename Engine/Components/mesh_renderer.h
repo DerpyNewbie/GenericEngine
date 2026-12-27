@@ -25,6 +25,8 @@ protected:
     bool m_cast_shadow_ = true;
     // 1回の描画で描くインスタンスの数
     uint32_t m_instance_count_ = 1;
+    // インスタンスごとの包む球。有効なら、見えるインスタンスだけをGPUで選んで描く（実行時に設定するので保存しない）
+    CRS::BufferHandle m_instance_bounds_;
     // カリングを行うかどうか
     bool m_enable_calling_ = true;
 
@@ -91,6 +93,17 @@ public:
     uint32_t GetInstanceCount() const
     {
         return m_instance_count_;
+    }
+
+    /// <summary>
+    /// インスタンスごとの包む球を設定し、見えるインスタンスだけをGPUで選んで描くようにします。シーンには保存されません。
+    /// 使うMaterialのShaderは、SV_InstanceIDをResolveInstanceId（crs_common.hlsli）で元の番号に戻す必要があります。
+    /// </summary>
+    /// <param name="bounds">StructuredBuffer&lt;float4&gt;（xyz: ワールド座標の中心, w: 半径。負なら描かない）。
+    /// 無効なハンドルなら、全インスタンスを描きます</param>
+    void SetInstanceBounds(const CRS::BufferHandle bounds)
+    {
+        m_instance_bounds_ = bounds;
     }
 
     template <class Archive>
